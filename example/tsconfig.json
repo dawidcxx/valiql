@@ -7,5 +7,5 @@
     "jsxImportSource": "hono/jsx",
     "skipLibCheck": true
   },
-  "include": ["index.tsx"]
+  "include": ["index.tsx", "backend.ts"]
 }

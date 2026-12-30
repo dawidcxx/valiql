@@ -1,35 +1,52 @@
 {
   "name": "valiql",
-  "version": "0.0.1-dev.0",
+  "version": "0.0.1",
   "description": "Valibot-first contracts for graph APIs",
   "type": "module",
   "exports": {
     "./common": {
-      "types": "./dist/common.d.ts",
-      "default": "./dist/common.js"
+      "types": "./dist/common/index.d.ts",
+      "default": "./dist/common/index.js"
     },
     "./server": {
-      "types": "./dist/server.d.ts",
-      "default": "./dist/server.js"
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
     },
     "./client": {
-      "types": "./dist/client.d.ts",
-      "default": "./dist/client.js"
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./hono": {
+      "types": "./dist/server/hono.d.ts",
+      "default": "./dist/server/hono.js"
     }
   },
   "files": [
-    "dist"
+    "dist/common",
+    "dist/server",
+    "dist/client"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.check.json",
     "prepublishOnly": "bun run build"
   },
   "peerDependencies": {
+    "hono": "^4.0.0",
     "valibot": "^1.0.0"
   },
+  "peerDependenciesMeta": {
+    "hono": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "hono": "^4.13.13",
     "typescript": "~7.1.2",
     "valibot": "^1.5.0"
+  },
+  "dependencies": {
+    "devalue": "6.0.4"
   }
 }
