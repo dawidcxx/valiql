@@ -75,7 +75,42 @@ Two options deal with IDs:
 
 - `byId: Todo.entries.id` on a `list` or `cursor` query adds `client.query.todos.byId(id)`.
 - `key` on a node tells ValiQL how to match an edge result to its parent. It defaults
-  to `parent => parent.id`.
+  to `parent => parent.id`. Only nodes with outgoing edges need a key, including
+  nodes with a self-reference such as `entries: cursor("driveEntry")`. If the schema
+  has no `id`, supply a `key` function returning a string, number or bigint. Distinct
+  parents in the same batch need distinct keys: two folders named `photos` under
+  different parents could share a batch, so prefer a full path or stable ID.
+
+#### Can an edge belong to just one variant?
+
+Yes. The named references `single`, `singleNullable`, `list`, `cursor` and `page`
+accept `on` inside `node(..., { edges })`. Use one literal discriminator value from
+the parent Valibot `variant`. `graph()` rejects `on` on public queries.
+
+```ts
+import { cursor, graph, list, node, single } from "valiql/common";
+import * as v from "valibot";
+
+const Entry = v.variant("type", [
+  v.object({ type: v.literal("file"), id: v.string() }),
+  v.object({ type: v.literal("dir"), id: v.string() }),
+]);
+const drive = graph({
+  nodes: {
+    link: node(v.string()),
+    entry: node(Entry, { edges: {
+      download: single("link", { on: "file" }),
+      entries: cursor("entry", { on: "dir" }),
+    } }),
+  },
+  query: { entries: list("entry") },
+});
+```
+
+With `client.query.entries({ edges: { download: {}, entries: {} } })`, narrow
+each result by `entry.type`. Files have `download: string`; directories have
+`entries: CursorPage<…>`. The other property is absent. `Backend` narrows the
+resolver parents the same way. An edge without `on` still applies to every row.
 
 #### What if I pass `Todo` directly?
 
@@ -316,6 +351,12 @@ An empty page skips the resolver. A missing map entry gives us `null` here becau
 uses `singleNullable`. A `list` gets `[]`, a paginated edge gets an empty page, and a
 required `single` throws.
 
+For `on`, [`linkNodes`](../src/common/nodes.ts) checks the tag and builds a
+predicate using the parent variant's discriminator key. [`planRead`](../src/common/selection.ts)
+keeps that predicate on the selected edge. `resolveEdges` batches matching parents
+only, skips empty batches and restores the original positions before `project`
+attaches results. Missing-result rules apply only to matching parents.
+
 `batch` runs again for the authors. Once their names are ready, `project` keeps `content`
 and attaches `author`. `restoreGroups` puts the items and `nextCursor` back together.
 
@@ -334,6 +375,10 @@ and parse just `content` on each todo. It handles `author` separately, so even a
 Todo schema works. A missing `author` property is an invalid response. An explicit
 `author: null` is fine. [`ResultFor`](../src/common/selection-types.ts) is where TypeScript
 works out that `author` can be `null`.
+
+For variant edges, `QueryDecoder` applies the same predicate to the parsed DTO
+before decoding selected children. `ResultFor` filters selected properties per
+union member, including nested cursor items.
 
 This second parse matters for Valibot transforms. A field transform like `n => n + 1`
 runs once locally and twice over HTTP. Startup checks that you declared an output schema

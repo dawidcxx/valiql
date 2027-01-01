@@ -26,6 +26,7 @@ type TerminalEdge = {
 }[RootKind];
 
 interface LinkedEdge {
+  readonly matches?: (parent: Record<string, unknown>) => boolean;
   readonly linked: RootDefinition;
   readonly kind: RootKind | "page";
 }

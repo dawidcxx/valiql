@@ -93,9 +93,10 @@ export class QueryDecoder {
     const dto = await this.parse(this.schema, Object.fromEntries(fields));
     if (!isPlainObject(dto)) throw new TypeError("Expected an object DTO for selected edges.");
 
-    const edges = await Promise.all(Array.from(this.children, async ([name, child]) => {
+    const selected = this.plan.edges.filter(({ matches }) => !matches || matches(dto));
+    const edges = await Promise.all(selected.map(async ({ name }) => {
       if (!Object.hasOwn(item, name)) throw new TypeError(`Expected selected edge "${name}".`);
-      return [name, await child.decode(item[name])] as const;
+      return [name, await this.children.get(name)!.decode(item[name])] as const;
     }));
     return { ...dto, ...Object.fromEntries(edges) };
   }

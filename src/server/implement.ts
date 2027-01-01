@@ -94,7 +94,7 @@ async function parseArgs(plan: ReadPlan): Promise<ReadPlan> {
     args = parsed.output;
   }
   const edges = await Promise.all(plan.edges.map(async edge => ({
-    name: edge.name, plan: await parseArgs(edge.plan),
+    ...edge, plan: await parseArgs(edge.plan),
   })));
   return { ...plan, args, edges };
 }

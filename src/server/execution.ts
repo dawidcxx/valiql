@@ -80,11 +80,20 @@ export class QueryExecution {
       const resolve = root.edges.get(edge.name);
       if (!resolve) throw new TypeError(`Missing edge resolver "${plan.rootName}.${edge.name}".`);
 
-      const results = await resolve(parents, this.args(edge.plan));
+      const { matches } = edge;
+      const indices = matches ? parents.flatMap((row, i) => matches(row) ? [i] : []) : undefined;
+      if (indices?.length === 0) return { name: edge.name, values: [] };
+      const results = await resolve(indices ? indices.map(i => parents[i]!) : parents, this.args(edge.plan));
       this.budget?.checkActive();
       if (!(results instanceof Map)) throw new TypeError(`Edge "${edge.name}" must return a Map.`);
-      const ordered = keys.map(key => results.has(key) ? results.get(key) : missingResult(edge));
-      return { name: edge.name, values: await this.batch(edge.plan, ordered) };
+      const selectedKeys = indices ? indices.map(i => keys[i]!) : keys;
+      const ordered = selectedKeys.map(key => results.has(key) ? results.get(key) : missingResult(edge));
+      const batch = await this.batch(edge.plan, ordered);
+      if (!indices) return { name: edge.name, values: batch };
+      // Leave holes for other variants; null is a valid selected result.
+      const values: unknown[] = [];
+      indices.forEach((index, i) => { values[index] = batch[i]; });
+      return { name: edge.name, values };
     }));
   }
 }
@@ -110,6 +119,7 @@ function project(
       if (Object.hasOwn(parent, key)) entries.push([key, parent[key]]);
     }
     for (const edge of edges) {
+      if (!Object.hasOwn(edge.values, index)) continue;
       if (Object.hasOwn(parent, edge.name)) {
         throw new TypeError(`Edge "${edge.name}" conflicts with a DTO field.`);
       }

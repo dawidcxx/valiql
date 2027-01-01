@@ -1,25 +1,31 @@
-import type { ObjectEntriesAsync } from "valibot";
+import type { InferOutput, ObjectEntriesAsync } from "valibot";
 import type { EdgeDefinition, ParentKey, RootContract, RootDefinition, RootKind } from "./contract.js";
 import type { MutationTree } from "./mutations.js";
 import { getOwn, isPlainObject } from "./objects.js";
 import { isSchema, objectEntries, type ResourceSchema } from "./schema.js";
+import { outputOf, variantTag } from "./schema-info.js";
 
-export type ReferenceOptions = { readonly args?: ObjectEntriesAsync };
+type Tag = string | number | boolean | null;
+export type VariantTag<S extends ResourceSchema> =
+  S extends { type: "variant"; key: infer K extends keyof InferOutput<S> }
+    ? InferOutput<S>[K] & Tag : never;
+export type ReferenceOptions = { readonly args?: ObjectEntriesAsync; readonly on?: Tag };
 export type QueryOptions = ReferenceOptions & { readonly byId?: ResourceSchema };
 export type Reference<Name extends string = string> = ReferenceOptions & {
   readonly node: Name;
   readonly kind: RootKind | "page";
 };
-export type NodeOptions<Name extends string = string, Parent = never> = {
+type OnVariant<Value> = { readonly on?: never } | (Value extends Tag ? { readonly on: Value } : never);
+export type NodeOptions<Name extends string = string, Parent = never, On = Tag> = {
   readonly key?: (parent: Parent) => ParentKey;
-  readonly edges?: Readonly<Record<string, Reference<Name> & { readonly byId?: never }>>;
+  readonly edges?: Readonly<Record<string, Reference<Name> & { readonly byId?: never } & OnVariant<On>>>;
 };
 export type NodeDefinition<Name extends string = string> = NodeOptions<Name> & {
   readonly kind: "node";
   readonly schema: ResourceSchema;
 };
 export type Nodes = Readonly<Record<string, NodeDefinition>>;
-export type NodeQuery<Name extends string = string> = Reference<Name> & (
+export type NodeQuery<Name extends string = string> = Reference<Name> & { readonly on?: never } & (
   | { readonly kind: "cursor" | "list"; readonly byId?: ResourceSchema }
   | { readonly kind: "single" | "singleNullable"; readonly byId?: never }
 );
@@ -35,8 +41,13 @@ type LinkedEdges<N extends Nodes, Fields> = {
     readonly kind: Fields[K]["kind"];
     readonly linked: NodeField<N, Fields[K]["node"]> &
       (Fields[K] extends { readonly args: infer Args } ? { readonly args: Args } : {});
-  } : never;
+  } & Pick<Fields[K], Extract<"on", keyof Fields[K]>> : never;
 };
+
+export type EdgeParent<S extends ResourceSchema, Edge> =
+  Edge extends { readonly on: infer Value }
+    ? S extends { key: infer Key extends string } ? Extract<InferOutput<S>, Record<Key, Value>> : never
+    : InferOutput<S>;
 
 export type NodeField<N extends Nodes, Name extends string> = {
   readonly kind: "single";
@@ -97,7 +108,7 @@ export function linkNodes(nodes: unknown, query: unknown) {
 
   function resolve(path: string, value: unknown, isQuery: boolean) {
     if (!isPlainObject(value) || typeof value.node !== "string" ||
-        Object.keys(value).some(key => !["kind", "node", "byId", "args"].includes(key))) {
+        Object.keys(value).some(key => !["kind", "node", "byId", "args"].includes(key) && (isQuery || key !== "on"))) {
       throw new TypeError(`Expected a node reference at "${path}".`);
     }
     const definition = definitions[value.node];
@@ -109,13 +120,22 @@ export function linkNodes(nodes: unknown, query: unknown) {
       throw new TypeError(`Invalid byId lookup at "${path}".`);
     }
     checkArgs(path, args);
-    return { definition, kind, byId, args } as const;
+    return { definition, kind, byId, args, on: value.on } as const;
   }
 
   for (const { name, edges, references } of relationships) {
     for (const [key, ref] of Object.entries(references)) {
-      const { definition, kind, args } = resolve(`${name}.${key}`, ref, false);
-      edges[key] = { kind, linked: args ? { ...definition, args } : definition };
+      const { definition, kind, args, on } = resolve(`${name}.${key}`, ref, false);
+      const linked = args ? { ...definition, args } : definition;
+      if (on === undefined) {
+        edges[key] = { kind, linked };
+        continue;
+      }
+      const parent = outputOf(definitions[name]!.schema);
+      if (parent.type !== "variant" || !parent.options.some(option => variantTag(option, parent.key) === on)) {
+        throw new TypeError(`Unknown parent variant for edge "${name}.${key}".`);
+      }
+      edges[key] = { kind, linked, matches: row => row[parent.key] === on };
     }
   }
   const roots: RootContract = Object.fromEntries(Object.entries(query).map(([name, ref]) => {

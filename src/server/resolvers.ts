@@ -12,7 +12,7 @@ import type {
   RootDefinition,
 } from "../common/contract.js";
 import { isMutation } from "../common/mutations.js";
-import type { NodeField, NodeGraph, NodeQueries, Nodes } from "../common/nodes.js";
+import type { EdgeParent, NodeField, NodeGraph, NodeQueries, Nodes } from "../common/nodes.js";
 import type { MutationDefinition, MutationResolverResult, MutationsOf, MutationTree } from "../common/mutations.js";
 import { getOwn, isRecord } from "../common/objects.js";
 import type { CursorArgs, EdgesOf, PageArgs, QueryResult, ReadKind } from "../common/query.js";
@@ -47,7 +47,7 @@ type KeyOf<Root extends RootDefinition> =
 type EdgeResolver<Roots extends RootContract, Parent extends RootDefinition, Edge, Context> =
   Edge extends EdgeDefinition
     ? (
-        parents: readonly InferOutput<Parent["schema"]>[],
+        parents: readonly EdgeParent<Parent["schema"], Edge>[],
         args: ResolverArgs<EdgeKind<Roots, Edge>, Context, EdgeTarget<Roots, Edge>>,
       ) => Awaitable<Map<KeyOf<Parent>, QueryResult<
         EdgeKind<Roots, Edge>,

@@ -2,6 +2,7 @@
 import type { InferInput, InferOutput } from "valibot";
 import type { ArgsSchema, EdgeDefinition, EdgeKind, EdgeTarget, RootContract, RootDefinition } from "./contract.js";
 import type { CursorArgs, EdgesOf, PageArgs, QueryResult, ReadKind } from "./query.js";
+import type { EdgeParent } from "./nodes.js";
 
 type Dto<Root extends RootDefinition> = InferOutput<Root["schema"]>;
 
@@ -113,8 +114,19 @@ type EdgeResults<Roots extends RootContract, Root extends RootDefinition, Childr
 type Relationships<Roots extends RootContract, Root extends RootDefinition, Selected> =
   "edges" extends keyof Selected ? EdgeResults<Roots, Root, Selected["edges"]> : unknown;
 
+type VariantItem<Root extends RootDefinition, Relations, Row = Dto<Root>> =
+  Row extends unknown ? Row & {
+    [K in keyof Relations as K extends keyof EdgesOf<Root>
+      ? Row extends EdgeParent<Root["schema"], EdgesOf<Root>[K]> ? K : never
+      : never]: Relations[K];
+  } : never;
+
 type Item<Roots extends RootContract, Root extends RootDefinition, Selected> =
-  Selected extends object ? Projection<Root, Selected> & Relationships<Roots, Root, Selected> : Dto<Root>;
+  Selected extends object
+    ? Root["schema"] extends { type: "variant" }
+      ? VariantItem<Root, Relationships<Roots, Root, Selected>>
+      : Projection<Root, Selected> & Relationships<Roots, Root, Selected>
+    : Dto<Root>;
 
 export type ResultFor<
   Roots extends RootContract,

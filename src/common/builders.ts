@@ -12,7 +12,7 @@ import type {
   SingletonOptions,
 } from "./contract.js";
 import type { MutationOptions } from "./mutations.js";
-import type { NodeDefinition, NodeGraph, NodeOptions, NodeQuery, QueryOptions, ReferenceOptions } from "./nodes.js";
+import type { NodeDefinition, NodeGraph, NodeOptions, NodeQuery, QueryOptions, ReferenceOptions, VariantTag } from "./nodes.js";
 import type { ResourceSchema } from "./schema.js";
 
 // Keep literal option values for inference while rejecting misspelled keys.
@@ -23,7 +23,7 @@ type OptionsFor<Options, Allowed> = Options & {
 export function node<const Schema extends ResourceSchema>(schema: Schema): { readonly kind: "node"; readonly schema: Schema };
 export function node<
   const Schema extends ResourceSchema,
-  const Options extends NodeOptions<string, InferOutput<Schema>>,
+  const Options extends NodeOptions<string, InferOutput<Schema>, VariantTag<Schema>>,
 >(schema: Schema, options: OptionsFor<Options, NodeOptions>): { readonly kind: "node"; readonly schema: Schema } & Options;
 export function node(schema: ResourceSchema, options?: NodeOptions) {
   return { ...options, kind: "node", schema } as const;

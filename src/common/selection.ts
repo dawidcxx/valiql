@@ -11,6 +11,7 @@ export class InvalidOperationError extends Error {
 export type Pagination = { readonly cursor?: CursorArgs; readonly page?: PageArgs };
 
 export type PlannedEdge = {
+  readonly matches?: (parent: Record<string, unknown>) => boolean;
   readonly name: string;
   readonly plan: ReadPlan;
 };
@@ -67,7 +68,7 @@ export function planRead(
       const target = resolveEdge(roots, edge);
       const childName = "target" in edge ? edge.target : `${rootName}.${name}`;
       const plan = visit(childName, target.definition, child, target.kind);
-      edges.push({ name, plan });
+      edges.push({ name, plan, ...("matches" in edge && { matches: edge.matches }) });
     }
     ancestors.delete(node);
 
