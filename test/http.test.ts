@@ -104,6 +104,24 @@ test("keeps business failures distinct from request errors", async () => {
   });
 });
 
+test("requires a JSON media type before dispatching mutations", async () => {
+  const { app, client } = setup();
+  const url = "/valiql/mutations/todos/toggle";
+  const body = JSON.stringify({ id: "example" });
+  for (const headers of [{}, { "Content-Type": "text/plain" }, { "Content-Type": "multipart/form-data" }]) {
+    const response = await app.request(url, { method: "POST", headers, body });
+    expect(response.status).toBe(415);
+    expect(await response.json()).toMatchObject({ code: "UNSUPPORTED_MEDIA_TYPE" });
+  }
+  expect(await client.query.todos.byId("example", {})).toMatchObject({ completed: false });
+
+  const response = await app.request(url, {
+    method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" }, body,
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ completed: true });
+});
+
 test("mutation output can use any union shape while thrown exceptions still reject", async () => {
   const contract = graph({ mutation: {
     save: mutation({ input: string(), output: union([boolean(), object({ reason: literal("duplicate") })]) }),

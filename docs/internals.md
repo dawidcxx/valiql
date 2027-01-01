@@ -269,6 +269,11 @@ prefix on the parameter name.
 
 ### What Hono checks
 
+Mutation POSTs require `Content-Type: application/json` or
+`application/vnd.valiql.v1+json`. The middleware returns `415` for other media
+types before reading the body or invoking the resolver. Browsers must preflight
+cross-origin writes with either supported type.
+
 Anyone can type that URL into a browser. [`valiqlMiddleware`](../src/server/hono.ts)
 matches `todos` and [`readSelection`](../src/server/http-selection.ts) rebuilds the
 selection, checking the fields, edges and pagination again.

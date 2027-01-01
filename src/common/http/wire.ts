@@ -2,7 +2,7 @@ import { defaultStringifyOperations, parse, stringify } from "devalue";
 import { InvalidRequestError } from "../errors.js";
 
 // Only peers explicitly requesting this version use the lossless format.
-// Plain JSON remains available at the same URLs for curl, forms and other clients.
+// Plain JSON remains available at the same URLs for clients that send application/json.
 export const wireType = "application/vnd.valiql.v1+json";
 
 export function isWireType(contentType: string | null | undefined) {

@@ -3,7 +3,7 @@ import { describeGraph, type ContractDefinition, type GraphValidationOptions, ty
 import { InvalidRequestError, NotFoundError, ServerError, ValiqlError, readErrorBody } from "../common/errors.js";
 import type { ValiqlErrorBody } from "../common/errors.js";
 import { decodeJson } from "../common/http/json-codec.js";
-import { isWireType, readBody, respond } from "../common/http/wire.js";
+import { readBody, respond, wireType } from "../common/http/wire.js";
 import { isMutation, type MutationTree } from "../common/mutations.js";
 import { getOwn } from "../common/objects.js";
 import { InvalidOperationError } from "../common/selection.js";
@@ -57,8 +57,15 @@ export function valiqlMiddleware<Environment extends Env>(
       if (!read && !mutation) throw new NotFoundError();
       if (mutation && c.req.method === "POST") {
         const contentType = c.req.header("Content-Type");
-        const body = readBody(await c.req.text(), contentType);
-        const input = isWireType(contentType) ? body : decodeJson(body, mutation.definition.input);
+        const mediaType = contentType?.split(";", 1)[0]?.trim().toLowerCase();
+        if (contentType?.includes(",") || (mediaType !== "application/json" && mediaType !== wireType)) {
+          return respondError({
+            code: "UNSUPPORTED_MEDIA_TYPE",
+            message: `Expected application/json or ${wireType}.`,
+          }, 415, accept);
+        }
+        const body = readBody(await c.req.text(), mediaType);
+        const input = mediaType === wireType ? body : decodeJson(body, mutation.definition.input);
         const context = await options?.getContext?.(c);
         const result = await backend.executeMutation(mutation.path, input, context);
         return respond(result, accept);
