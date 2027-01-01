@@ -48,6 +48,8 @@ jobs:
               throw new Error("Release version must increase");
           '
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - run: sed -i 's|http://127.0.0.1:4873/|https://registry.npmjs.org/|g' bun.lock
+        if: steps.version.outputs.tag != ''
       - run: bun install --frozen-lockfile
         if: steps.version.outputs.tag != ''
       - run: bun test
@@ -78,6 +80,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - run: sed -i 's|http://127.0.0.1:4873/|https://registry.npmjs.org/|g' bun.lock
       - run: bun install --frozen-lockfile
       - run: npm publish --access public
 
