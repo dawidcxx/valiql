@@ -1,0 +1,34 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        required: true
+        default: patch
+        options: [patch, minor, major]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Push release commit
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$BUMP" =~ ^(minor|patch|major)$ ]]
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tag=$(npm version "$BUMP" --no-git-tag-version --ignore-scripts)
+          git commit -m "chore(release): $tag" -- package.json
+          git push origin HEAD:main
+          gh workflow run publish.yml --ref main -f commit="$(git rev-parse HEAD)"

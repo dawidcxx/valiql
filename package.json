@@ -2,6 +2,12 @@
   "name": "valiql",
   "version": "0.0.1",
   "description": "Valibot-first contracts for graph APIs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dawidcxx/valiql.git"
+  },
+  "homepage": "https://github.com/dawidcxx/valiql#readme",
+  "bugs": "https://github.com/dawidcxx/valiql/issues",
   "type": "module",
   "exports": {
     "./common": {

@@ -269,3 +269,9 @@ The client parses HTTP and custom transport results with the original schemas. T
 Custom transports return domain values. In plain JSON, dates use ISO strings, bigints use decimal strings, maps use arrays of key-value pairs, and sets use arrays of values. The client decodes responses and the middleware decodes mutation inputs before validation. Date inputs also accept timestamps in milliseconds. Use finite numbers for plain JSON.
 
 Run `bun test`, `bun run typecheck`, and `bun run build` at the repo root. Local publishing instructions are in [AGENTS.md](AGENTS.md).
+
+## Releases
+
+Pull requests and pushes to `main` run tests, typechecking, a build, and a package dry run. To release after the initial npm publication, run the **Prepare release** GitHub Actions workflow on `main` and choose a patch, minor, or major bump. It commits the version bump and dispatches **Publish to npm**, which repeats the checks, publishes using npm trusted publishing, and creates a GitHub Release. A stable version bump pushed directly to `main` also triggers publication.
+
+The npm trusted publisher must allow direct publishing for owner `dawidcxx`, repository `valiql`, and workflow `publish.yml`, with no environment. npm requires the package to exist before that configuration can be added; `0.0.1` must be published separately. A new trusted publisher configuration expires unless it successfully publishes within two days.

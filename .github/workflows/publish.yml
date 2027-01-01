@@ -1,0 +1,94 @@
+name: Publish to npm
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Release commit SHA from Prepare release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Detect stable version bump
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          version=$(bun -p 'require("./package.json").version')
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$COMMIT" == "$GITHUB_SHA" ]]
+            [[ "$(git log -1 --format=%B)" == "chore(release): v$version" ]]
+            BEFORE=HEAD^
+          fi
+          previous=$(git show "$BEFORE:package.json" | jq -er .version)
+          if [[ "$version" == "$previous" ]]; then exit 0; fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          PREVIOUS="$previous" bun -e '
+            if (Bun.semver.order(require("./package.json").version, process.env.PREVIOUS) !== 1)
+              throw new Error("Release version must increase");
+          '
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - run: bun install --frozen-lockfile
+        if: steps.version.outputs.tag != ''
+      - run: bun test
+        if: steps.version.outputs.tag != ''
+      - run: bun run typecheck
+        if: steps.version.outputs.tag != ''
+      - run: bun run build
+        if: steps.version.outputs.tag != ''
+      - run: npm pack --dry-run --ignore-scripts
+        if: steps.version.outputs.tag != ''
+
+  publish:
+    needs: check
+    if: needs.check.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: npm publish --access public
+
+  release:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag published commit and create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
