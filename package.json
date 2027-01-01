@@ -36,6 +36,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.check.json",
+    "publish:local": "bun scripts/publish-local.ts",
     "prepublishOnly": "bun run build"
   },
   "peerDependencies": {
